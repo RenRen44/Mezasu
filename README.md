@@ -1,0 +1,70 @@
+# Mezasu N3 · 目指す
+
+Rayyan's JLPT N3 tracker. Daily study timeline with a focus timer, a Minna no Nihongo book tracker (read → workbook → review per lesson), an editable schedule with Friday, Sunday and Ramadan versions, hard-day mode, a coding block tracked separately, an editable listening list, kanji of the day, points and ranks, a Sensei who roasts or praises you, a JLPT registration reminder, and reminders on your phone and PC.
+
+Built with Vite, React and TypeScript. It works with no backend: progress saves in the browser until you connect Supabase.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address it prints (usually http://localhost:5173).
+
+## 1. Deploy to Vercel
+
+1. Push this folder to a GitHub repo.
+2. In Vercel: **Add New → Project**, import the repo, click **Deploy**. `vercel.json` already sets the build.
+3. Open the site on your Android phone in Chrome → menu → **Add to Home screen**. It installs like an app.
+
+## 2. Reminders without any setup
+
+**Settings → Reminders → Calendar file** downloads every study block as repeating events with alarms, plus the JLPT registration reminders (1 and 5 March 2027) and exam day. Import it once at calendar.google.com → Settings → Import & export. Your phone and PC then ring for every block, even with Mezasu closed. Re-download after you edit the schedule.
+
+**Turn on reminders** also sends notifications while Mezasu is open (or in a background tab): one when a block starts, and a nag 45 minutes after it should have ended if it's still unticked.
+
+## 3. Connect Supabase (sync between phone and PC)
+
+1. Create a free Supabase project.
+2. SQL editor → run `supabase/schema.sql`.
+3. Authentication → URL Configuration: set **Site URL** to your Vercel address.
+4. In Vercel → Settings → Environment Variables, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Supabase → Project Settings → API). Redeploy.
+5. **Before signing in:** Settings → Copy backup, and keep it.
+6. Settings → Sync → enter your email → open the link. You're signed in; your browser progress uploads automatically. Sign in on your other device the same way.
+
+## 4. Push notifications when the app is closed
+
+Needs step 3. Push is smarter than the calendar: it skips anything you've already ticked.
+
+1. Generate keys: `npx web-push generate-vapid-keys`.
+2. Vercel env: add `VITE_VAPID_PUBLIC_KEY` (the public key). Redeploy.
+3. Install the Supabase CLI, then:
+   ```bash
+   supabase link --project-ref <your-project-ref>
+   supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<your email>
+   supabase functions deploy send-reminders
+   ```
+4. Open `supabase/cron.sql`, replace `<PROJECT_REF>` and `<SERVICE_ROLE_KEY>` (Project Settings → API), run it in the SQL editor. It runs the sender every 5 minutes.
+5. On each device: Settings → Reminders → **Turn on reminders**, then **Send a test**.
+
+## Where things live
+
+| Path | What it is |
+| --- | --- |
+| `src/lib/plan.ts` | Phases, the 40 weekly goals, lesson pace, default schedules, points per block type |
+| `src/lib/books.ts` | Book and lesson tracking |
+| `src/lib/points.ts` | Ledger: points, bonuses, penalties, ranks, coding hours |
+| `src/lib/describe.ts` | Live task details and what Sensei says |
+| `src/lib/content.ts` | Sensei's lines, kanji list, resources |
+| `src/lib/reminders.ts` | Notifications, push subscription, reminder queue |
+| `src/lib/ics.ts` | Calendar file |
+| `src/lib/store.tsx` | App state and every action |
+| `src/lib/storage/` | Storage: browser, Claude artifact, Supabase |
+| `src/pages/` | Today, Journey, Shelf, Progress, Notebook, Settings |
+| `src/components/` | Timer, celebration, schedule editor, animated ring, tick, segmented control, modal |
+| `src/styles/app.css` | Design tokens and all styles, light and dark |
+| `supabase/` | Database schema, cron job and the push function |
+
+Schedule edits in the app apply from that day forward, so past points never change. Old saves from the first version load automatically.
