@@ -1,13 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
 import { addDays, isoDate, MONTHS, shortDate } from "../lib/dates";
-import { START, WEEK0, weekIndex } from "../lib/plan";
+import { FOOD, START, TOTAL_WEEKS, WEEK0, weekIndex } from "../lib/plan";
 import { FULL_DAY_BONUS, MISSED_PENALTY, MISTAKE_POINTS, RANKS, rankOf, STREAK_CAP, WEEK_GOAL_POINTS } from "../lib/points";
 import { BOOK_POINTS, LESSON_POINTS } from "../lib/books";
 import { CountUp } from "../components/CountUp";
 import { useTooltip } from "../components/Toasts";
 
-const COLS = 41;
+const COLS = TOTAL_WEEKS + 1;
 const fmtH = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`;
 
 export default function Progress() {
@@ -42,7 +42,7 @@ export default function Progress() {
       else if (r) {
         const f = r.done / r.total;
         cls = r.full ? "l4" : f >= 0.66 ? "l3" : f >= 0.34 ? "l2" : f > 0 ? "l1" : "";
-        tip += ` · ${r.done}/${r.total} tasks · ${r.points} pts${r.hard ? " · hard day" : ""}${r.codeMin ? ` · ${fmtH(r.codeMin)} coding` : ""}`;
+        tip += ` · ${r.done}/${r.total} tasks · ${r.points} pts${r.hard ? " · hard day" : ""}${r.codeMin ? ` · ${fmtH(r.codeMin)} security` : ""}`;
       }
     }
     if (isoDate(d) === isoDate(today)) cls += " today";
@@ -71,8 +71,8 @@ export default function Progress() {
       <div className="kpis">
         <div className="card kpi"><span className="eyebrow">Total points</span><b><CountUp value={ledger.total} /></b><span>{ledger.missed ? `${ledger.missed} missed day${ledger.missed > 1 ? "s" : ""} cost ${ledger.missed * MISSED_PENALTY}` : "No missed days yet"}</span></div>
         <div className="card kpi"><span className="eyebrow">Streak</span><b><CountUp value={ledger.streak} /></b><span>best {ledger.best} · {ledger.studied} of {ledger.days.length} days studied</span></div>
-        <div className="card kpi"><span className="eyebrow">Lessons mastered</span><b><CountUp value={ledger.lessonsMastered} /></b><span>read, workbook and review done</span></div>
-        <div className="card kpi code"><span className="eyebrow">Coding this week</span><b>{fmtH(ledger.weekCode.get(cw + 1) ?? 0)}</b><span>{fmtH(ledger.codeTotal)} total · not in N3 points</span></div>
+        <div className="card kpi"><span className="eyebrow">Lessons + modules</span><b><CountUp value={ledger.lessonsMastered} /></b><span>every step ticked, Japanese and security</span></div>
+        <div className="card kpi code"><span className="eyebrow">Security this week</span><b>{fmtH(ledger.weekCode.get(cw + 1) ?? 0)}</b><span>{fmtH(ledger.codeTotal)} total since 10 Dec</span></div>
       </div>
 
       <section className="card" aria-labelledby="heat-title">
@@ -141,11 +141,13 @@ export default function Progress() {
           </ol>
           <hr className="divider" />
           <div className="rules-list">
-            <span>Deep study or weekly review</span><b>+30</b>
+            <span>Security block</span><b>+40</b>
+            <span>Japanese block or weekly review</span><b>+30</b>
             <span>Reading, reader or mock</span><b>+25</b>
-            <span>Anki, output</span><b>+20</b>
+            <span>Anki, output, gym</span><b>+20</b>
             <span>Planning, 15-minute minimum</span><b>+15</b>
             <span>Listening</span><b>+10</b>
+            <span>Meal on plan</span><b>+5</b>
             <span>Lesson mastered</span><b>+{LESSON_POINTS}</b>
             <span>Whole book finished</span><b>+{BOOK_POINTS}</b>
             <span>Full day bonus (not on hard days)</span><b>+{FULL_DAY_BONUS}</b>
@@ -156,6 +158,74 @@ export default function Progress() {
           </div>
         </section>
       </div>
+
+      <Body />
     </div>
   );
 }
+
+const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const kg = (n: number) => `${n.toFixed(1)} kg`;
+
+/** Morning weigh-ins: the weekly average is the number that matters, not any single day. */
+function Body() {
+  const { state, today, update, toast } = useStore();
+  const iso = isoDate(today);
+  const [val, setVal] = useState(state.weights[iso] ? String(state.weights[iso]) : "");
+  const entries = Object.entries(state.weights).sort(([a], [b]) => (a < b ? -1 : 1));
+  const recent = entries.filter(([d]) => d > isoDate(addDays(today, -7))).map(([, v]) => v);
+  const first = entries.slice(0, 7).filter(([d]) => d <= isoDate(addDays(parseIsoSafe(entries[0]?.[0]) ?? today, 6))).map(([, v]) => v);
+  const weekAvg = recent.length ? avg(recent) : null;
+  const startAvg = first.length ? avg(first) : null;
+  const change = weekAvg !== null && startAvg !== null && entries.length > 7 ? weekAvg - startAvg : null;
+
+  const save = () => {
+    const n = Number(val.replace(",", "."));
+    if (!(n > 20 && n < 400)) { toast("That doesn't look like a weight in kg.", "bad"); return; }
+    update((s) => ({ ...s, weights: { ...s.weights, [iso]: Math.round(n * 10) / 10 } }));
+    toast("Logged. Watch the weekly average, not today.", "good");
+  };
+
+  // Chart: the last 60 days of weigh-ins against the goal line
+  const pts = entries.filter(([d]) => d > isoDate(addDays(today, -60)));
+  const W = 640, H = 140;
+  const ys = [...pts.map(([, v]) => v), state.goalWeight];
+  const lo = Math.floor(Math.min(...ys) - 1), hi = Math.ceil(Math.max(...ys) + 1);
+  const x = (d: string) => ((60 - Math.max(0, Math.round((today.getTime() - new Date(d + "T00:00:00").getTime()) / 864e5))) / 60) * W;
+  const y = (v: number) => H - ((v - lo) / Math.max(1, hi - lo)) * H;
+  const line = pts.map(([d, v], i) => `${i ? "L" : "M"}${x(d).toFixed(1)},${y(v).toFixed(1)}`).join("");
+
+  return (
+    <section className="card body-card" data-tab="Body · 体" data-color="green" aria-labelledby="body-title">
+      <div className="card-head wrap">
+        <div className="head-stack">
+          <h2 id="body-title">Cut to {state.goalWeight} kg</h2>
+          <span className="muted small">Weigh in after waking, before food, 3–4 mornings a week.</span>
+        </div>
+        <div className="add-row weigh">
+          <input className="field" inputMode="decimal" aria-label="Today's weight in kg" placeholder="Today, kg" value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+          <button className="btn sm" type="button" onClick={save}>Log</button>
+        </div>
+      </div>
+      <div className="body-stats">
+        <div><span className="eyebrow">7-day average</span><b>{weekAvg !== null ? kg(weekAvg) : "—"}</b></div>
+        <div><span className="eyebrow">Since you started</span><b>{change !== null ? `${change > 0 ? "+" : ""}${change.toFixed(1)} kg` : "—"}</b></div>
+        <div><span className="eyebrow">To goal</span><b>{weekAvg !== null ? kg(Math.max(0, weekAvg - state.goalWeight)) : "—"}</b></div>
+        <div><span className="eyebrow">Daily target</span><b>{FOOD.kcal.toLocaleString()} kcal</b><span className="small muted">{FOOD.protein} protein · {FOOD.water} water</span></div>
+      </div>
+      {pts.length > 1 && (
+        <svg className="weight-chart" viewBox={`0 -8 ${W} ${H + 16}`} role="img" aria-label={`Weight over the last 60 days, latest ${kg(pts[pts.length - 1][1])}`}>
+          <line className="goal" x1={0} x2={W} y1={y(state.goalWeight)} y2={y(state.goalWeight)} />
+          <text className="axis" x={W} y={y(state.goalWeight) - 6} textAnchor="end">goal {state.goalWeight}</text>
+          <path className="wline" d={line} />
+          {pts.map(([d, v]) => <circle key={d} cx={x(d)} cy={y(v)} r={3.5} />)}
+        </svg>
+      )}
+      <p className="muted small body-note">Aim for about 0.5 kg a week. If the average drops faster than 1 kg a week for three weeks, eat a little more. If it stalls for two weeks, trim about 150 kcal.
+        {" "}<label className="inline goal-edit">Goal <input className="field" inputMode="decimal" aria-label="Goal weight in kg" defaultValue={state.goalWeight} onBlur={(e) => { const n = Number(e.target.value); if (n > 20 && n < 400) update((s) => ({ ...s, goalWeight: n })); }} /> kg</label>
+      </p>
+    </section>
+  );
+}
+
+function parseIsoSafe(d?: string) { return d ? new Date(d + "T00:00:00") : null; }

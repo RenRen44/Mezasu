@@ -1,6 +1,7 @@
 import { clock, diffDays, isoDate, nowMinutes, parseIso, toMinutes } from "./dates";
-import { isStudy, lessonTarget, phaseIndex, START, tasksFor, weekIndex, WEEKS, type Task } from "./plan";
-import { currentLesson, mnnMastered, STEP_HINT, STEP_LABEL } from "./books";
+import { addDays } from "./dates";
+import { isStudy, lessonTarget, PACE_WEEKS, phaseIndex, SPLIT, START, tasksFor, weekIndex, WEEKS, type Task } from "./plan";
+import { currentLesson, mnnMastered, stepHint, stepLabel } from "./books";
 import { BOOK_LINES, fillLine, KANJI, LINES, seeded, type Mood } from "./content";
 import type { AppState } from "./types";
 import type { Ledger } from "./points";
@@ -8,14 +9,31 @@ import type { Ledger } from "./points";
 export const kanjiOfDay = (d: Date) => KANJI[Math.max(0, diffDays(d, START)) % KANJI.length];
 
 /** Adds the live details (current lesson, what you're listening to) to a day's tasks. */
+/** Which day of the push/pull/legs split is next: counts gym sessions ticked before this date. */
+export function splitFor(d: Date, state: AppState): string {
+  let n = 0;
+  for (let x = START; x < d; x = addDays(x, 1)) {
+    const log = state.days[isoDate(x)];
+    if (log && tasksFor(x, state).some((t) => t.kind === "gym" && log[t.id])) n++;
+  }
+  return SPLIT[n % SPLIT.length];
+}
+
 export function describeTasks(d: Date, state: AppState): Task[] {
   const cur = currentLesson(state);
+  const sec = currentLesson(state, "sec");
+  const wk = WEEKS[weekIndex(d)];
   const listen = state.listening.find((l) => l.id === state.nowListening);
   const phase = phaseIndex(d);
   const k = kanjiOfDay(d);
   return tasksFor(d, state).map((t) => {
+    if (t.kind === "sec" || t.id === "secmin") {
+      const where = sec ? `${sec.book.short} module ${sec.lesson} · ${stepLabel(sec.book, sec.step)}` : wk.sec;
+      return { ...t, detail: t.id === "secmin" ? `${where}. One task counts.` : t.id === "s1" ? `${where}. ${t.detail}` : t.detail };
+    }
+    if (t.kind === "gym") return { ...t, name: `${t.name} · ${splitFor(d, state)}` };
     if ((t.kind === "deep" || t.kind === "min") && cur) {
-      return { ...t, detail: `${cur.book.short} ${cur.book.unit} ${cur.lesson} · ${STEP_LABEL[cur.step]}: ${STEP_HINT[cur.step]}` };
+      return { ...t, detail: `${cur.book.short} ${cur.book.unit} ${cur.lesson} · ${stepLabel(cur.book, cur.step)}: ${stepHint(cur.book, cur.step)}` };
     }
     if (t.kind === "deep" && !cur) return { ...t, detail: WEEKS[weekIndex(d)].goal.split(";")[0] };
     if (t.kind === "listen" && listen) return { ...t, detail: `Now playing: ${listen.name}` };
@@ -30,8 +48,8 @@ export const isLate = (t: Task) => nowMinutes() > toMinutes(t.time) + t.minutes 
 export interface Pace { expected: number; mastered: number; behind: number }
 export function pace(state: AppState, today: Date): Pace | null {
   const w = weekIndex(today) + 1;
-  if (w > 21) return null;
-  const expected = w === 1 ? 0 : lessonTarget(w - 1);
+  if (w > PACE_WEEKS) return null;
+  const expected = lessonTarget(w - 1);
   const mastered = mnnMastered(state);
   return { expected, mastered, behind: Math.max(0, expected - mastered) };
 }
@@ -76,7 +94,7 @@ export function senseiLine(state: AppState, ledger: Ledger, today: Date, now: Da
     const p = pace(state, today);
     const book = BOOK_LINES[state.tone];
     if (cur?.since && diffDays(today, parseIso(cur.since)) >= 2) {
-      return { mood: "roast" as const, text: fillLine(pick(book.stalled, "stalled"), { book: cur.book.short, lesson: cur.lesson, step: STEP_LABEL[cur.step].toLowerCase(), ago: ago(cur.since, today) }) };
+      return { mood: "roast" as const, text: fillLine(pick(book.stalled, "stalled"), { book: cur.book.short, lesson: cur.lesson, step: stepLabel(cur.book, cur.step).toLowerCase(), ago: ago(cur.since, today) }) };
     }
     if (p && p.behind >= 2 && (shuffle + seeded(iso)) % 2 === 0) {
       return { mood: "roast" as const, text: fillLine(pick(book.behind, "behind"), { behind: `${p.behind} lessons` }) };

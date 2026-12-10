@@ -8,6 +8,15 @@ export const STEP_HINT: Record<Step, string> = {
 };
 
 /** One-off points for mastering things, on top of the daily tasks. */
+const SEC_HINT: Record<Step, string> = {
+  read: "Read the module intro and what it expects you to know",
+  work: "Every room in the module, answers found yourself before any hint",
+  review: "A page of notes in your own words: what, why, and the commands",
+};
+export const stepLabel = (b: Book, s: Step) => b.labels?.[s] ?? STEP_LABEL[s];
+export const stepHint = (b: Book, s: Step) => (b.track === "sec" ? SEC_HINT : STEP_HINT)[s];
+export const trackOf = (b: Book) => b.track ?? "jp";
+
 export const LESSON_POINTS = 40;
 export const BOOK_POINTS = 300;
 
@@ -47,9 +56,9 @@ export interface Current {
 }
 
 /** Where you are right now: the first unfinished lesson in the first unfinished book you own. */
-export function currentLesson(state: AppState): Current | null {
+export function currentLesson(state: AppState, track: "jp" | "sec" = "jp"): Current | null {
   for (const b of state.books) {
-    if (!b.owned) continue;
+    if (!b.owned || trackOf(b) !== track) continue;
     for (const n of lessonNumbers(b)) {
       const log = lessonLog(state, b.id, n);
       const step = b.steps.find((s) => !log[s]);

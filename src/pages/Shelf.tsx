@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ExternalLink, Headphones, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "../lib/store";
-import { bookStats, currentLesson, lessonLog, lessonNumbers, masteredOn, STEP_HINT, STEP_LABEL } from "../lib/books";
+import { bookStats, currentLesson, lessonLog, lessonNumbers, masteredOn, STEP_LABEL, stepHint, stepLabel, trackOf } from "../lib/books";
 import { pace } from "../lib/describe";
 import { RESOURCES, TYPE_GLYPH, type Resource } from "../lib/content";
 import { uid, type Book, type Listen, type Step } from "../lib/types";
@@ -44,10 +44,11 @@ function Books() {
   const book = state.books.find((b) => b.id === openId) ?? state.books[0];
   const [sel, setSel] = useState<number>(cur && cur.book.id === book?.id ? cur.lesson : book?.first ?? 1);
   const p = pace(state, today);
+  const bookCur = book ? currentLesson({ ...state, books: [book] }, trackOf(book)) : null;
 
   const open = (b: Book) => {
     setOpenId(b.id);
-    const c = currentLesson({ ...state, books: [b] });
+    const c = currentLesson({ ...state, books: [b] }, trackOf(b));
     setSel(c?.lesson ?? b.first);
   };
 
@@ -70,7 +71,7 @@ function Books() {
           return (
             <article key={b.id} className={`book${b.id === book?.id ? " open" : ""}${b.owned ? "" : " missing"}`}>
               <button className="book-main" type="button" onClick={() => open(b)} aria-pressed={b.id === book?.id}>
-                <span className="spine" style={{ ["--spine" as string]: SPINES[i % SPINES.length] }} aria-hidden="true"><span>{b.short}</span></span>
+                <span className="spine" style={{ ["--spine" as string]: trackOf(b) === "sec" ? "var(--blue)" : SPINES[i % SPINES.length] }} aria-hidden="true"><span>{b.short}</span></span>
                 <span className="book-info">
                   <b>{b.title}</b>
                   <span>{b.note || `${b.count} ${b.unit.toLowerCase()}s`}</span>
@@ -103,7 +104,7 @@ function Books() {
               const log = lessonLog(state, book.id, n);
               const done = !!masteredOn(state, book, n);
               return (
-                <button key={n} type="button" className={`ltile${done ? " done" : ""}${cur?.book.id === book.id && cur.lesson === n ? " current" : ""}`} aria-pressed={sel === n} onClick={() => setSel(n)}
+                <button key={n} type="button" className={`ltile${done ? " done" : ""}${bookCur?.lesson === n ? " current" : ""}`} aria-pressed={sel === n} onClick={() => setSel(n)}
                   aria-label={`${book.unit} ${n}${done ? ", mastered" : ""}`}>
                   <b>{n}</b>
                   <span className="pips" aria-hidden="true">{book.steps.map((s) => <i key={s} className={log[s] ? "on" : ""} />)}</span>
@@ -114,7 +115,7 @@ function Books() {
           <div className="lesson-detail" key={`${book.id}-${sel}`}>
             <div className="ld-head">
               <span className="lesson-n"><small>{book.unit}</small>{sel}</span>
-              <p className="muted small">{masteredOn(state, book, sel) ? "Mastered. Keep it in Anki and move on." : !book.owned ? "Tick “I have it now” when the book arrives." : "Read it, drill it in the workbook, then review your mistakes."}</p>
+              <p className="muted small">{masteredOn(state, book, sel) ? (trackOf(book) === "sec" ? "Done. Your notes are the proof." : "Mastered. Keep it in Anki and move on.") : !book.owned ? (trackOf(book) === "sec" ? "Tick “I have it now” when you start this path." : "Tick “I have it now” when the book arrives.") : trackOf(book) === "sec" ? "Do every room, then write the notes in your own words." : "Read it, drill it in the workbook, then review your mistakes."}</p>
             </div>
             <div className="step-rows">
               {book.steps.map((s: Step) => {
@@ -122,7 +123,7 @@ function Books() {
                 return (
                   <button key={s} type="button" className="step-row" aria-pressed={!!on} onClick={() => toggleStep(book, sel, s)}>
                     <span className="check"><Tick /></span>
-                    <span><b>{STEP_LABEL[s]}</b><span>{STEP_HINT[s]}</span></span>
+                    <span><b>{stepLabel(book, s)}</b><span>{stepHint(book, s)}</span></span>
                     <span className="mono small">{on ? on.slice(5).replace("-", "/") : ""}</span>
                   </button>
                 );
@@ -157,7 +158,7 @@ function BookEditor({ book, onClose, onSaved }: { book: Book; onClose(): void; o
       </>}>
       <div className="form-grid">
         <label className="span-2"><span>Title</span><input className="field" value={b.title} maxLength={60} onChange={(e) => setB({ ...b, title: e.target.value })} placeholder="e.g. Shin Kanzen Master N3 Grammar" /></label>
-        <label><span>Short name</span><input className="field" value={b.short} maxLength={10} onChange={(e) => setB({ ...b, short: e.target.value })} placeholder="SKM N3" /></label>
+        <label><span>Short name</span><input className="field" value={b.short} maxLength={10} onChange={(e) => setB({ ...b, short: e.target.value })} placeholder="Sou N4" /></label>
         <label><span>Called</span>
           <select className="field" value={b.unit} onChange={(e) => setB({ ...b, unit: e.target.value })}>
             {["Lesson", "Chapter", "Unit", "Section"].map((u) => <option key={u}>{u}</option>)}
@@ -235,7 +236,7 @@ function ListenEditor({ item, onClose }: { item: Listen; onClose(): void }) {
         <label className="span-2"><span>Name</span><input className="field" value={l.name} maxLength={60} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="e.g. YUYUの日本語Podcast" /></label>
         <label className="span-2"><span>Link</span><input className="field" value={l.url} onChange={(e) => setL({ ...l, url: e.target.value })} placeholder="https://… (Spotify, YouTube, anything)" inputMode="url" aria-invalid={!urlOk} /></label>
         {!urlOk && <p className="warn bad span-2">Links start with https://</p>}
-        <label><span>Level</span><input className="field" value={l.level} maxLength={12} onChange={(e) => setL({ ...l, level: e.target.value })} placeholder="N4–N3" /></label>
+        <label><span>Level</span><input className="field" value={l.level} maxLength={12} onChange={(e) => setL({ ...l, level: e.target.value })} placeholder="N5–N4" /></label>
         <label><span>Note</span><input className="field" value={l.note} maxLength={80} onChange={(e) => setL({ ...l, note: e.target.value })} placeholder="Why it's here" /></label>
       </div>
     </Modal>

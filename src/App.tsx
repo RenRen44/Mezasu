@@ -83,7 +83,7 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Sidebar">
-        <div className="wordmark"><b>目指す</b><span>Mezasu · N3</span></div>
+        <div className="wordmark"><b>目指す</b><span>Mezasu · N4</span></div>
         <button className="profile" type="button" onClick={() => go("settings")} aria-label="Open settings">
           <AvatarRing src={meFace} progress={rank.progress} />
           <span className="profile-text">
@@ -101,7 +101,7 @@ export default function App() {
         </nav>
         <div className="side-foot">
           <div className="countdown">
-            <span className="eyebrow">JLPT N3</span>
+            <span className="eyebrow">JLPT N4</span>
             <b><CountUp value={daysLeft} /></b>
             <span>days left</span>
             <div className="countdown-bar" aria-hidden="true"><i style={{ width: `${elapsed * 100}%` }} /></div>
