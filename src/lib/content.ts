@@ -19,22 +19,22 @@ export const LINES: Record<Tone, Record<Mood, string[]>> = {
   tough: {
     missed: [
       "Yesterday you skipped Anki. The cards didn't skip you. −30.",
-      "Zero reviews yesterday. Your future N3 certificate just flinched.",
+      "Zero reviews yesterday. Your future N4 certificate just flinched.",
       "One missed day is a slip. Two is a habit. Today decides which one you are.",
       "You said you'd beat the odds. The odds took yesterday off too, and they're winning.",
     ],
     overdue: [
-      "{task} was due a while ago. It's still waiting. So is N3.",
+      "{task} was due a while ago. It's still waiting. So is N4. So is the job.",
       "The clock says {task} should be done. The checkbox disagrees.",
       "You had one job at {time}: {task}. Go.",
     ],
     idle: [
       "It's {hour} and today's score is zero. Interesting strategy.",
-      "Nothing ticked yet. N3 isn't a vibe, it's reps.",
+      "Nothing ticked yet. N4 isn't a vibe, it's reps. So is the job.",
       "Your Anki deck is sitting there, judging you. Open it.",
     ],
-    early: ["Up early, {name}? Good. {next} is waiting. Don't let the morning leak away.", "First block at {next}. Phone down, Minna open."],
-    progress: ["{done}/{total}. Decent. Decent doesn't pass N3. Next: {nextTask}.", "Momentum's real. Don't waste it. {nextTask} is next."],
+    early: ["Up early, {name}? Good. {next} is waiting. Don't let the morning leak away.", "First block at {next}. Phone down. Gym bag, then Minna."],
+    progress: ["{done}/{total}. Decent. Decent doesn't pass N4 or land a job. Next: {nextTask}.", "Momentum's real. Don't waste it. {nextTask} is next."],
     full: ["Full day. That's exactly how you beat the odds.", "Every task done. July-you says thank you.", "Clean sweep. Stack another one tomorrow."],
     hard: ["Hard day, fine. Anki plus fifteen minutes. No excuses on the minimum.", "Minimum mode. Use it when you need it, not when you feel lazy."],
   },
@@ -42,7 +42,7 @@ export const LINES: Record<Tone, Record<Mood, string[]>> = {
     missed: [
       "Yesterday: zero Anki. Even Minna no Nihongo's Mike Miller is embarrassed for you.",
       "You skipped. The JLPT won't skip you. Get up.",
-      "You said 'N3 by July' and then took the day off. Delusion isn't a study method.",
+      "You said 'N4 by July and a job in security' and then took the day off. Delusion isn't a study method.",
       "Your streak died yesterday and you didn't even show up to the funeral.",
     ],
     overdue: [
@@ -80,23 +80,23 @@ export const BOOK_LINES: Record<Tone, { stalled: string[]; behind: string[] }> =
       "You started {book} Lesson {lesson} {ago} and then ghosted the {step}. It noticed.",
       "{book} Lesson {lesson}, {step}: untouched since {ago}. Are you studying Japanese or collecting open tabs?",
     ],
-    behind: ["{behind} behind plan. At this rate you'll pass N3 around 2031."],
+    behind: ["{behind} behind plan. At this rate you'll pass N4 around 2031."],
   },
 };
 
 export const PRAISE = [
   "+{pts}. Nice.",
   "+{pts}. That's how it's done.",
-  "+{pts}. One step closer to N3.",
+  "+{pts}. One step closer to N4.",
   "+{pts}. 素晴らしい!",
   "+{pts}. Keep stacking.",
   "+{pts}. よくできました。",
 ];
 
 export const LESSON_PRAISE = [
-  "Lesson {lesson} mastered. +{pts}.",
-  "Lesson {lesson}: read, drilled, reviewed. +{pts}. That's real progress.",
-  "Another one down. Lesson {lesson}, +{pts}.",
+  "{unit} {lesson} mastered. +{pts}.",
+  "{unit} {lesson}: every step done. +{pts}. That's real progress.",
+  "Another one down. {unit} {lesson}, +{pts}.",
 ];
 
 export const UNDO_LINES = ["Unticked. Honesty respected. Points returned.", "Unticked. At least you're honest."];
@@ -261,7 +261,7 @@ export const KANJI: Kanji[] = [
 
 export interface Resource {
   name: string;
-  type: "Textbook" | "Grammar" | "Vocab & kanji" | "Reading" | "Listening" | "Mock tests" | "Dictionary";
+  type: "Textbook" | "Grammar" | "Vocab & kanji" | "Reading" | "Listening" | "Mock tests" | "Dictionary" | "Security";
   level: string;
   cost: "Free" | "Freemium" | "Paid";
   use: string;
@@ -271,23 +271,26 @@ export interface Resource {
 
 export const RESOURCES: Resource[] = [
   { name: "Minna no Nihongo I (main text + workbook)", type: "Textbook", level: "N5", cost: "Paid", use: "Your spine for phase 1. Lessons 1–25", have: true },
-  { name: "Minna no Nihongo II", type: "Textbook", level: "N4", cost: "Paid", use: "Phase 2, lessons 26–50. Get it before 23 November" },
+  { name: "Minna no Nihongo II", type: "Textbook", level: "N4", cost: "Paid", use: "Phase 2, lessons 26–50. Get it before late January" },
   { name: "MNN Translation & Grammar Notes", type: "Grammar", level: "N5–N4", cost: "Paid", use: "English explanations for every lesson. Worth getting" },
-  { name: "Tae Kim's Guide", type: "Grammar", level: "N5–N3", cost: "Free", use: "A second explanation when Minna is unclear", url: "https://guidetojapanese.org" },
+  { name: "Tae Kim's Guide", type: "Grammar", level: "N5–N4", cost: "Free", use: "A second explanation when Minna is unclear", url: "https://guidetojapanese.org" },
   { name: "Bunpro", type: "Grammar", level: "N5–N3", cost: "Freemium", use: "Grammar drills with spaced review", url: "https://bunpro.jp" },
   { name: "Anki", type: "Vocab & kanji", level: "All", cost: "Free", use: "Daily reviews. Add each lesson's vocab and kanji", url: "https://apps.ankiweb.net" },
-  { name: "Tango N4 / N3 decks", type: "Vocab & kanji", level: "N4–N3", cost: "Free", use: "Vocab decks once Minna runs out" },
+  { name: "Tango N4 deck", type: "Vocab & kanji", level: "N4", cost: "Free", use: "Vocab sweep in the review phase, after Minna" },
   { name: "WaniKani", type: "Vocab & kanji", level: "All", cost: "Freemium", use: "Optional kanji system if Anki kanji isn't sticking", url: "https://www.wanikani.com" },
-  { name: "Shin Kanzen Master N3", type: "Textbook", level: "N3", cost: "Paid", use: "Phase 3, one book per skill. Thorough" },
-  { name: "Sou Matome N3", type: "Textbook", level: "N3", cost: "Paid", use: "Lighter, cheaper alternative to Shin Kanzen" },
-  { name: "JLPT sample questions", type: "Mock tests", level: "N5–N3", cost: "Free", use: "Official papers for checkpoints and mocks", url: "https://www.jlpt.jp/e/samples/sampleindex.html" },
+  { name: "Sou Matome N4", type: "Textbook", level: "N4", cost: "Paid", use: "Optional for the review phase: short daily drills per skill" },
+  { name: "JLPT sample questions", type: "Mock tests", level: "N5–N4", cost: "Free", use: "Official papers for checkpoints and mocks", url: "https://www.jlpt.jp/e/samples/sampleindex.html" },
   { name: "NHK News Web Easy", type: "Reading", level: "N4–N3", cost: "Free", use: "Daily news with furigana", url: "https://www3.nhk.or.jp/news/easy/" },
   { name: "Tadoku graded readers", type: "Reading", level: "N5–N3", cost: "Free", use: "Easy stories for extensive reading", url: "https://tadoku.org/japanese/" },
   { name: "Satori Reader", type: "Reading", level: "N4–N3", cost: "Freemium", use: "Graded stories with notes and audio", url: "https://www.satorireader.com" },
   { name: "Jisho", type: "Dictionary", level: "All", cost: "Free", use: "Word and kanji lookups", url: "https://jisho.org" },
+  { name: "TryHackMe", type: "Security", level: "Beginner", cost: "Freemium", use: "Your main track: Pre Security, Cyber Security 101, then your lane's path", url: "https://tryhackme.com" },
+  { name: "OverTheWire: Bandit", type: "Security", level: "Beginner", cost: "Free", use: "Linux command-line wargame. Great for rest-day practice", url: "https://overthewire.org/wargames/bandit/" },
+  { name: "Professor Messer Security+", type: "Security", level: "Beginner", cost: "Free", use: "Free video course, if job posts you want ask for Security+", url: "https://www.professormesser.com" },
+  { name: "LetsDefend", type: "Security", level: "SOC", cost: "Freemium", use: "SOC alert triage practice once you're on a SOC path", url: "https://letsdefend.io" },
   { name: "JLPT official site", type: "Mock tests", level: "All", cost: "Free", use: "Dates, registration and your test centre", url: "https://www.jlpt.jp/e/" },
 ];
 
 export const TYPE_GLYPH: Record<Resource["type"], string> = {
-  Textbook: "本", Grammar: "文", "Vocab & kanji": "字", Reading: "読", Listening: "聴", "Mock tests": "試", Dictionary: "辞",
+  Textbook: "本", Grammar: "文", "Vocab & kanji": "字", Reading: "読", Listening: "聴", "Mock tests": "試", Dictionary: "辞", Security: "守",
 };

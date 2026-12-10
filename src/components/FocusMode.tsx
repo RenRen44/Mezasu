@@ -31,7 +31,7 @@ export function FocusMode() {
 
   useEffect(() => {
     if (info) document.title = `${formatDuration(info.remaining)} · ${info.task?.name ?? "Focus"}`;
-    else document.title = "Mezasu N3";
+    else document.title = "Mezasu N4";
   });
 
   if (!focusOpen || !info) return null;

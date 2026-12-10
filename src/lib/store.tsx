@@ -166,7 +166,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const nowFull = study.every((t) => log[t.id]);
     update((st) => ({ ...st, days: { ...st.days, [key]: log } }));
     if (!log[task.id]) { toast(UNDO_LINES[seeded(key) % UNDO_LINES.length]); return; }
-    if (!isStudy(task)) { toast(`${task.minutes} minutes of coding logged. Separate from N3 points.`, "good"); return; }
+    if (!isStudy(task)) { toast(`${task.minutes} minutes logged. Side work earns no points.`, "good"); return; }
     if (nowFull && !wasFull && !s.hard[key]) {
       chime();
       setCelebration({ kind: "day", title: "おつかれさま", bonus: FULL_DAY_BONUS });
@@ -229,9 +229,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const isMastered = !!masteredOn(next, book, lesson);
     if (!wasDone && bookStats(next, book).done) {
       chime([523, 659, 784, 1047]);
-      setCelebration({ kind: "book", title: `${book.short} finished`, line: `Every ${book.unit.toLowerCase()} read, drilled and reviewed. That's a whole book.`, bonus: BOOK_POINTS + LESSON_POINTS });
+      setCelebration({ kind: "book", title: `${book.short} finished`, line: book.track === "sec" ? `Every ${book.unit.toLowerCase()} done and written up. That's a whole path.` : `Every ${book.unit.toLowerCase()} read, drilled and reviewed. That's a whole book.`, bonus: BOOK_POINTS + LESSON_POINTS });
     } else if (isMastered && !wasMastered) {
-      toast(fillLine(LESSON_PRAISE[seeded(book.id + lesson) % LESSON_PRAISE.length], { lesson, pts: LESSON_POINTS }), "good");
+      toast(fillLine(LESSON_PRAISE[seeded(book.id + lesson) % LESSON_PRAISE.length], { unit: book.unit, lesson, pts: LESSON_POINTS }), "good");
     }
   }, [update, toast]);
 

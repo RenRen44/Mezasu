@@ -2,7 +2,7 @@ export type Tone = "soft" | "tough" | "savage";
 export type ThemePref = "system" | "light" | "dark";
 
 /** What a block is. Points come from the kind, so renaming or retiming can't inflate the score. */
-export type Kind = "deep" | "anki" | "listen" | "read" | "output" | "review" | "reader" | "plan" | "min" | "custom" | "code";
+export type Kind = "deep" | "anki" | "listen" | "read" | "output" | "review" | "reader" | "plan" | "min" | "custom" | "code" | "sec" | "gym" | "meal";
 export type TemplateId = "full" | "friday" | "sunday" | "ramadan";
 
 export interface Block {
@@ -34,6 +34,10 @@ export interface Book {
   steps: Step[];
   owned: boolean;
   note?: string;
+  /** "jp" for Japanese books, "sec" for security paths. Missing means Japanese. */
+  track?: "jp" | "sec";
+  /** Per-book names for the steps, e.g. "Rooms done" instead of "Workbook". */
+  labels?: Partial<Record<Step, string>>;
 }
 
 export interface Listen {
@@ -62,7 +66,7 @@ export interface TimerState {
 }
 
 export interface AppState {
-  version: 2;
+  version: 3;
   name: string;
   examDate: string;
   tone: Tone;
@@ -83,24 +87,34 @@ export interface AppState {
   registered: boolean;
   reminders: boolean;
   lastBackup: string | null;
+  /** Morning weigh-ins: ISO date -> kg. */
+  weights: Record<string, number>;
+  goalWeight: number;
+  /** Lesson and week ticks from the first (N3) plan, kept so nothing is lost. */
+  legacy?: { lessons?: AppState["lessons"]; weeks?: AppState["weeks"] };
 }
 
+const SEC_LABELS = { work: "Rooms done", review: "Notes written" };
+const SEC_NOTE = "Match the count to the modules on the path page";
+
 export const DEFAULT_BOOKS: Book[] = [
-  { id: "mnn1", title: "Minna no Nihongo I", short: "MNN I", unit: "Lesson", first: 1, count: 25, steps: ["read", "work", "review"], owned: true, note: "Main text + workbook" },
-  { id: "mnn2", title: "Minna no Nihongo II", short: "MNN II", unit: "Lesson", first: 26, count: 25, steps: ["read", "work", "review"], owned: false, note: "Needed by 23 November" },
-  { id: "n3g", title: "N3 grammar book", short: "N3", unit: "Unit", first: 1, count: 10, steps: ["read", "work", "review"], owned: false, note: "Shin Kanzen Master or Sou Matome. Needed by March" },
+  { id: "mnn1", title: "Minna no Nihongo I", short: "MNN I", unit: "Lesson", first: 1, count: 25, steps: ["read", "work", "review"], owned: true, note: "Main text + workbook. Redo from lesson 1", track: "jp" },
+  { id: "mnn2", title: "Minna no Nihongo II", short: "MNN II", unit: "Lesson", first: 26, count: 25, steps: ["read", "work", "review"], owned: false, note: "Needed by late January", track: "jp" },
+  { id: "thm-pre", title: "TryHackMe · Pre Security", short: "Pre Sec", unit: "Module", first: 1, count: 5, steps: ["work", "review"], owned: true, note: SEC_NOTE, track: "sec", labels: SEC_LABELS },
+  { id: "thm-101", title: "TryHackMe · Cyber Security 101", short: "CS 101", unit: "Module", first: 1, count: 13, steps: ["work", "review"], owned: true, note: SEC_NOTE, track: "sec", labels: SEC_LABELS },
+  { id: "thm-soc1", title: "TryHackMe · SOC Level 1", short: "SOC L1", unit: "Module", first: 1, count: 10, steps: ["work", "review"], owned: false, note: "Or your chosen lane's path. " + SEC_NOTE, track: "sec", labels: SEC_LABELS },
 ];
 
 export const DEFAULT_LISTENING: Listen[] = [
   { id: "mnn-audio", name: "Minna no Nihongo audio", url: "", note: "Shadow the lesson's 会話 until you can say it along", level: "N5–N4" },
   { id: "teppei-b", name: "Nihongo con Teppei for Beginners", url: "https://nihongoconteppei.com", note: "Short, slow episodes", level: "N5–N4" },
-  { id: "cij", name: "Comprehensible Japanese", url: "https://www.youtube.com/@cijapanese", note: "Visual stories, great on rest days", level: "N5–N3" },
-  { id: "teppei", name: "Nihongo con Teppei", url: "https://nihongoconteppei.com", note: "Move here once Beginners feels easy", level: "N4–N3" },
+  { id: "cij", name: "Comprehensible Japanese", url: "https://www.youtube.com/@cijapanese", note: "Visual stories, great on rest days", level: "N5–N4" },
+  { id: "teppei", name: "Nihongo con Teppei", url: "https://nihongoconteppei.com", note: "Move here once Beginners feels easy", level: "N4" },
 ];
 
 export function defaultState(): AppState {
   return {
-    version: 2,
+    version: 3,
     name: "Rayyan",
     examDate: "2027-07-04",
     tone: "tough",
@@ -119,6 +133,8 @@ export function defaultState(): AppState {
     registered: false,
     reminders: false,
     lastBackup: null,
+    weights: {},
+    goalWeight: 86,
   };
 }
 
@@ -163,6 +179,24 @@ export function normalize(raw: unknown): AppState {
   if (typeof r.registered === "boolean") s.registered = r.registered;
   if (typeof r.reminders === "boolean") s.reminders = r.reminders;
   if (typeof r.lastBackup === "string") s.lastBackup = r.lastBackup;
+  if (obj(r.weights)) s.weights = Object.fromEntries(Object.entries(r.weights).filter(([k, v]) => ISO.test(k) && typeof v === "number" && v > 20 && v < 400)) as Record<string, number>;
+  if (typeof r.goalWeight === "number" && r.goalWeight > 20 && r.goalWeight < 400) s.goalWeight = r.goalWeight;
+  if (obj(r.legacy)) s.legacy = r.legacy as AppState["legacy"];
+
+  // Saves from the N3 plan: the new plan restarts Minna from lesson 1 and renumbers the weeks,
+  // so old lesson and week ticks move to `legacy` instead of being deleted. Daily logs stay.
+  if (r.version !== 3) {
+    s.legacy = { lessons: s.lessons, weeks: s.weeks };
+    s.lessons = {};
+    s.weeks = {};
+    s.books = s.books.filter((b) => b.id !== "n3g");
+    for (const d of DEFAULT_BOOKS) {
+      const have = s.books.find((b) => b.id === d.id);
+      if (!have) s.books.push({ ...d });
+      else Object.assign(have, { track: d.track, labels: d.labels, note: d.note, owned: have.owned || d.owned });
+    }
+    s.listening = s.listening.map((l) => DEFAULT_LISTENING.find((d) => d.id === l.id) ? { ...l, level: DEFAULT_LISTENING.find((d) => d.id === l.id)!.level } : l);
+  }
   return s;
 }
 

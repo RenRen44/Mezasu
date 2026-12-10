@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarCheck, ExternalLink, Flame, Play, RefreshCw, Timer, Trophy } from "lucide-react";
+import { ArrowRight, CalendarCheck, ExternalLink, Flame, Play, RefreshCw, Shield, Timer, Trophy } from "lucide-react";
 import { useStore } from "../lib/store";
 import { addDays, clock, diffDays, isoDate, longDate, nowMinutes, parseIso, toMinutes } from "../lib/dates";
-import { isStudy, MODE_LABEL, modeFor, REG_OPEN, START, WEEKS, weekIndex, type Task } from "../lib/plan";
+import { isStudy, MODE_LABEL, modeFor, REG_OPEN, START, TRACK, WEEKS, weekIndex, type Task } from "../lib/plan";
 import { FULL_DAY_BONUS, rankOf } from "../lib/points";
-import { currentLesson, STEP_HINT, STEP_LABEL } from "../lib/books";
+import { currentLesson, stepHint, stepLabel, type Current } from "../lib/books";
 import { describeTasks, isLate, kanjiOfDay, pace, senseiLine } from "../lib/describe";
 import { Ring } from "../components/Ring";
 import { CountUp } from "../components/CountUp";
 import { Tick } from "../components/Tick";
 import { Seg } from "../components/Seg";
-import banner from "../assets/banner.webp";
+import { HeroArt } from "../components/HeroArt";
+import { MOOD_STICKER, Sticker } from "../components/Sticker";
 import type { Route } from "../App";
 
 function greeting(h: number) {
@@ -51,6 +52,7 @@ export default function Today({ go }: { go: (r: Route) => void }) {
   const dayNumber = Math.max(0, diffDays(today, START)) + 1;
   const sensei = senseiLine(state, ledger, today, now, shuffle);
   const cur = currentLesson(state);
+  const sec = currentLesson(state, "sec");
   const p = pace(state, today);
   const kanji = kanjiOfDay(today);
   const timer = state.timer;
@@ -80,7 +82,7 @@ export default function Today({ go }: { go: (r: Route) => void }) {
     const late = day === "today" && !on && isLate(t);
     const code = !isStudy(t);
     return (
-      <li key={t.id} className={`task${on ? " done" : ""}${live ? " live" : ""}${late ? " late" : ""}${code ? " code" : ""}`} style={{ ["--n" as string]: i }}>
+      <li key={t.id} className={`task trk-${TRACK[t.kind]}${on ? " done" : ""}${live ? " live" : ""}${late ? " late" : ""}${code ? " code" : ""}`} style={{ ["--n" as string]: i }}>
         <span className="t-time">{clock(t.time)}</span>
         <span className="t-node">
           <button className="check" type="button" aria-pressed={on} aria-label={on ? `Undo ${t.name}` : `Mark ${t.name} done`} onClick={() => tick(t)}>
@@ -114,12 +116,15 @@ export default function Today({ go }: { go: (r: Route) => void }) {
   return (
     <div className="page">
       <section className="banner" aria-labelledby="hello">
-        <img src={banner} alt="" />
+        <HeroArt days={Math.max(0, diffDays(exam, today))} />
         <div className="banner-body">
           <div className="banner-text">
             <span className="eyebrow">{longDate(today)} · Day {dayNumber}</span>
             <h1 id="hello">{greeting(now.getHours())}、{state.name}</h1>
-            <p className="banner-focus">Week {week.n} · <b>{week.goal.split(";")[0]}</b></p>
+            <div className="banner-focus">
+              <p><span className="track-dot jp" aria-hidden="true" />Week {week.n} · <b>{week.goal.split(";")[0]}</b></p>
+              <p><span className="track-dot sec" aria-hidden="true" /><b>{week.sec}</b></p>
+            </div>
           </div>
           <div className="banner-stats">
             <Ring size={84} stroke={5} progress={todayPts / Math.max(1, todayPossible)} className="ring on-dark">
@@ -138,7 +143,7 @@ export default function Today({ go }: { go: (r: Route) => void }) {
       </section>
 
       <div className="grid">
-        <section className="card span-8 today-tasks" aria-labelledby="set-title">
+        <section className="card span-8 today-tasks" data-tab="今日 · Today" aria-labelledby="set-title">
           <div className="card-head">
             <div className="head-stack">
               <h2 id="set-title">{day === "today" ? "Today" : "Yesterday"}</h2>
@@ -189,16 +194,17 @@ export default function Today({ go }: { go: (r: Route) => void }) {
             </section>
           )}
 
-          <section className={`card sensei ${sensei.mood}`} aria-labelledby="sensei-title">
+          <section className={`card sensei ${sensei.mood}`} data-tab="先生" data-color="pink" aria-labelledby="sensei-title">
             <div className="sensei-head">
-              <span className="sensei-mark" aria-hidden="true">目</span>
+              <Sticker name={MOOD_STICKER[sensei.mood] ?? "calm"} size={72} className="sensei-mark" />
               <div><b id="sensei-title">Sensei</b><span>{sensei.mood === "roast" ? (state.tone === "savage" ? "no mercy" : "not impressed") : sensei.mood === "praise" ? "proud of you" : "watching"}</span></div>
               <button className="icon-btn sm" type="button" onClick={() => setShuffle((n) => n + 1)} aria-label="Another line"><RefreshCw aria-hidden="true" /></button>
             </div>
             <p className="sensei-msg" aria-live="polite" key={sensei.text}>{sensei.text}</p>
           </section>
 
-          <section className="card lesson" aria-labelledby="lesson-title">
+          <section className="card lesson" data-tab="日本語" data-color="pink" aria-labelledby="lesson-title">
+            <Sticker name="study" size={84} className="card-sticker" tilt={-5} />
             <div className="card-head">
               <span className="eyebrow" id="lesson-title">Now studying</span>
               {p && <span className={`tag ${p.behind ? "accent" : "good"}`}>{p.behind ? `${p.behind} behind plan` : "On pace"}</span>}
@@ -207,14 +213,14 @@ export default function Today({ go }: { go: (r: Route) => void }) {
               <>
                 <div className="lesson-title">
                   <span className="lesson-n"><small>{cur.book.unit}</small>{cur.lesson}</span>
-                  <div><b>{cur.book.title}</b><span>{STEP_HINT[cur.step]}</span></div>
+                  <div><b>{cur.book.title}</b><span>{stepHint(cur.book, cur.step)}</span></div>
                 </div>
                 <div className="steps" role="group" aria-label={`${cur.book.unit} ${cur.lesson} steps`}>
                   {cur.book.steps.map((s) => {
                     const on = !!state.lessons[cur.book.id]?.[String(cur.lesson)]?.[s];
                     return (
                       <button key={s} type="button" className="step" aria-pressed={on} onClick={() => toggleStep(cur.book, cur.lesson, s)}>
-                        <span className="check small"><Tick /></span>{STEP_LABEL[s]}
+                        <span className="check small"><Tick /></span>{stepLabel(cur.book, s)}
                       </button>
                     );
                   })}
@@ -226,7 +232,9 @@ export default function Today({ go }: { go: (r: Route) => void }) {
             <button className="link-btn" type="button" onClick={() => go("shelf")}>Open shelf <ArrowRight aria-hidden="true" /></button>
           </section>
 
-          <section className="card kanji" aria-labelledby="kanji-title">
+          <SecCard cur={sec} goal={week.sec} onStep={(c, s) => toggleStep(c.book, c.lesson, s)} onShelf={() => go("shelf")} lessons={state.lessons} />
+
+          <section className="card kanji" data-tab="漢字" data-color="green" aria-labelledby="kanji-title">
             <div className="card-head"><span className="eyebrow" id="kanji-title">今日の漢字 · Kanji of the day</span></div>
             <div className="kanji-row">
               <span className="kanji-big" lang="ja">{kanji[0]}</span>
@@ -257,4 +265,40 @@ function NowMark({ label }: { label: string }) {
 
 function FragmentWithNow({ show, label, children }: { show: boolean; label: string; children: React.ReactNode }) {
   return <>{show && <NowMark label={label} />}{children}</>;
+}
+
+function SecCard({ cur, goal, lessons, onStep, onShelf }: {
+  cur: Current | null; goal: string; lessons: Record<string, Record<string, Partial<Record<string, string>>>>;
+  onStep: (c: Current, s: Current["step"]) => void; onShelf: () => void;
+}) {
+  return (
+    <section className="card lesson sec-card" data-tab="Security" data-color="blue" aria-labelledby="sec-title">
+      <div className="card-head">
+        <span className="eyebrow" id="sec-title"><Shield className="sec-icon" aria-hidden="true" /> Now hacking</span>
+      </div>
+      <Sticker name="calm" size={84} className="card-sticker" tilt={6} />
+      {cur ? (
+        <>
+          <div className="lesson-title">
+            <span className="lesson-n"><small>{cur.book.unit}</small>{cur.lesson}</span>
+            <div><b>{cur.book.title}</b><span>{stepHint(cur.book, cur.step)}</span></div>
+          </div>
+          <div className="steps" role="group" aria-label={`${cur.book.unit} ${cur.lesson} steps`}>
+            {cur.book.steps.map((s) => {
+              const on = !!lessons[cur.book.id]?.[String(cur.lesson)]?.[s];
+              return (
+                <button key={s} type="button" className="step" aria-pressed={on} onClick={() => onStep(cur, s)}>
+                  <span className="check small"><Tick /></span>{stepLabel(cur.book, s)}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <p className="muted">{goal}. Mark the path you're on as started on your shelf.</p>
+      )}
+      <p className="sec-goal small"><b>This week</b> {goal}</p>
+      <button className="link-btn" type="button" onClick={onShelf}>Open shelf <ArrowRight aria-hidden="true" /></button>
+    </section>
+  );
 }

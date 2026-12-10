@@ -1,6 +1,6 @@
-# Mezasu N3 · 目指す
+# Mezasu · 目指す
 
-Rayyan's JLPT N3 tracker. Daily study timeline with a focus timer, a Minna no Nihongo book tracker (read → workbook → review per lesson), an editable schedule with Friday, Sunday and Ramadan versions, hard-day mode, a coding block tracked separately, an editable listening list, kanji of the day, points and ranks, a Sensei who roasts or praises you, a JLPT registration reminder, and reminders on your phone and PC.
+Rayyan's tracker for JLPT N4 (July 2027) and a move into cybersecurity. Daily timeline with gym, meals, Japanese and TryHackMe blocks, weigh-ins with a weekly average with a focus timer, a shelf for Minna no Nihongo lessons and TryHackMe path modules, an editable schedule with Friday, Sunday and Ramadan versions, hard-day mode, an editable listening list, kanji of the day, points and ranks, a Sensei who roasts or praises you, a JLPT registration reminder, and reminders on your phone and PC.
 
 Built with Vite, React and TypeScript. It works with no backend: progress saves in the browser until you connect Supabase.
 
@@ -53,7 +53,7 @@ Needs step 3. Push is smarter than the calendar: it skips anything you've alread
 
 | Path | What it is |
 | --- | --- |
-| `src/lib/plan.ts` | Phases, the 40 weekly goals, lesson pace, default schedules, points per block type |
+| `src/lib/plan.ts` | Phases, the 30 weekly Japanese + security goals, food targets, lesson pace, default schedules, points per block type |
 | `src/lib/books.ts` | Book and lesson tracking |
 | `src/lib/points.ts` | Ledger: points, bonuses, penalties, ranks, coding hours |
 | `src/lib/describe.ts` | Live task details and what Sensei says |
@@ -68,3 +68,11 @@ Needs step 3. Push is smarter than the calendar: it skips anything you've alread
 | `supabase/` | Database schema, cron job and the push function |
 
 Schedule edits in the app apply from that day forward, so past points never change. Old saves from the first version load automatically.
+
+## v3 (Dec 2026)
+
+New plan from 10 Dec 2026: N5 redo, N4 by July 2027, security track in the sharpest hours, gym and meals as blocks, weigh-ins on Progress, and a new printed-paper look with a daruma Sensei. Old saves load: their lesson and week ticks move to `legacy` in the backup (nothing is deleted) and schedule edits from the old plan are ignored.
+
+## v4 look
+
+Cream "picnic" theme with your stickers. Stickers live in `src/assets/stickers` (calm, worried, love, study, eat) and are wired up in `src/components/Sticker.tsx`. To swap one, drop in a transparent PNG/WebP with the same name and update the import if the extension differs.

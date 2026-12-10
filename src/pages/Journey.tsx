@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, ChevronDown, Pencil } from "lucide-react";
 import { useStore } from "../lib/store";
 import { addDays, clock, diffDays, isoDate, longDate, parseIso, shortDate } from "../lib/dates";
-import { CHECKPOINTS, isRamadan, PHASES, phaseIndex, rhythm, START, TEMPLATE_HINT, TEMPLATE_LABEL, versionFor, WEEKS, weekIndex } from "../lib/plan";
+import { CHECKPOINTS, FOOD, TOTAL_WEEKS, TRACK, isRamadan, PHASES, phaseIndex, rhythm, START, TEMPLATE_HINT, TEMPLATE_LABEL, versionFor, WEEKS, weekIndex } from "../lib/plan";
 import { WEEK_GOAL_POINTS } from "../lib/points";
 import type { TemplateId } from "../lib/types";
 import { CountUp } from "../components/CountUp";
@@ -31,7 +31,7 @@ export default function Journey() {
       <header className="page-head">
         <div>
           <h1>Journey</h1>
-          <p>Four phases, forty weeks, one exam.</p>
+          <p>Four phases, thirty weeks, one exam, one new career.</p>
         </div>
       </header>
 
@@ -60,10 +60,10 @@ export default function Journey() {
       <div className="grid">
         <section className="card span-7 week-card" aria-labelledby="week-title">
           <div className="card-head">
-            <span className="eyebrow" id="week-title">Week {week.n} of 40 · {shortDate(week.start)} – {shortDate(addDays(week.start, 6))}</span>
+            <span className="eyebrow" id="week-title">Week {week.n} of {TOTAL_WEEKS} · {shortDate(week.start)} – {shortDate(addDays(week.start, 6))}</span>
             <span className="tag peach">{PHASES[week.phase].name}{ramadanWeek(week.start) ? " · Ramadan" : ""}</span>
           </div>
-          <p className="week-goal">{week.goal.replace(/; /g, " · ")}</p>
+          <div className="week-goals"><p className="week-goal"><span className="track-dot jp" aria-hidden="true" /><span><small>日本語</small>{week.goal.replace(/; /g, " · ")}</span></p><p className="week-goal"><span className="track-dot sec" aria-hidden="true" /><span><small>Security</small>{week.sec}</span></p></div>
           <div className="week-meta">
             <span className="muted small">{weekDone ? "Done. The next goal unlocks on Monday." : "Finish it by Sunday night."}</span>
             <button className={weekDone ? "btn secondary" : "btn"} type="button" aria-pressed={weekDone} onClick={() => toggleWeek(week.n)}>
@@ -98,7 +98,7 @@ export default function Journey() {
         </div>
         <ol className="rhythm" key={tpl}>
           {rhythm(blocks).map((r, i) => (
-            <li key={r.time + r.what} className={r.kind ? (r.kind === "code" ? "code" : "study") : ""} style={{ ["--i" as string]: i }}>
+            <li key={r.time + r.what} className={r.kind ? `${r.kind === "code" ? "code" : "study"} trk-${TRACK[r.kind]}` : ""} style={{ ["--i" as string]: i }}>
               <span className="tm">{clock(r.time)}</span>
               <span className="rail" aria-hidden="true" />
               <div className="what"><b>{r.what}</b>{r.detail && <span>{r.detail}{r.minutes ? ` · ${r.minutes} min` : ""}</span>}</div>
@@ -106,17 +106,17 @@ export default function Journey() {
           ))}
         </ol>
         <div className="rules">
-          <div className="rule"><b>Weeks 1–2: ramp up</b>Reading and gym listening start in week 3.</div>
-          <div className="rule"><b>Hard day</b>Anki plus 15 minutes keeps the streak. Two a week, max.</div>
-          <div className="rule"><b>Coding</b>Tracked in hours, kept out of N3 points so it can't hide a skipped Japanese day.</div>
-          <div className="rule"><b>Ramadan</b>{state.ramadan.on ? `${shortDate(parseIso(state.ramadan.from))} – ${shortDate(parseIso(state.ramadan.to))}: a lighter set right after Fajr.` : "Off. Turn it on in Settings."}</div>
+          <div className="rule"><b>Security first</b>Your sharpest hours (10 to 1) go to security. Each block is worth 40, the most of anything.</div>
+          <div className="rule"><b>Hard day</b>Anki, 15 minutes of Japanese and 45 of security keep the streak. Two a week, max.</div>
+          <div className="rule"><b>Body</b>Gym and meals count too: about {FOOD.kcal.toLocaleString()} kcal and {FOOD.protein} protein a day. Weigh in on Progress.</div>
+          <div className="rule"><b>Ramadan</b>{state.ramadan.on ? `${shortDate(parseIso(state.ramadan.from))} – ${shortDate(parseIso(state.ramadan.to))}: a fasting version with light gym before iftar.` : "Off. Turn it on in Settings if you're fasting."}</div>
         </div>
       </section>
 
       <details className="fold">
         <summary>
-          <h3>All 40 weeks</h3>
-          <span className="sum-meta"><span className="tag">{doneCount}/40 done</span><ChevronDown className="chev" aria-hidden="true" /></span>
+          <h3>All {TOTAL_WEEKS} weeks</h3>
+          <span className="sum-meta"><span className="tag">{doneCount}/{TOTAL_WEEKS} done</span><ChevronDown className="chev" aria-hidden="true" /></span>
         </summary>
         <div className="fold-body">
           {PHASES.map((p, pi) => (
@@ -128,7 +128,7 @@ export default function Journey() {
                   <div key={w.n} className={`wk${w.n === week.n ? " cur" : ""}${d ? " done" : ""}`}>
                     <span className="n">W{w.n}</span>
                     <span className="d">{shortDate(w.start)}</span>
-                    <span className="g">{w.goal.replace(/; /g, " · ")}{ramadanWeek(w.start) && <span className="tag">Ramadan</span>}</span>
+                    <span className="g">{w.goal.replace(/; /g, " · ")}<small className="g-sec">{w.sec}</small>{ramadanWeek(w.start) && <span className="tag">Ramadan</span>}</span>
                     <button className="check" type="button" aria-pressed={d} aria-label={d ? `Undo week ${w.n}` : `Mark week ${w.n} done`} onClick={() => toggleWeek(w.n)}>
                       <Tick />
                     </button>

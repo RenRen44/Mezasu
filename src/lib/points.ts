@@ -50,7 +50,8 @@ export function buildLedger(state: AppState, today: Date): Ledger {
     const hard = !!state.hard[iso];
     let points = 0, done = 0, codeMin = 0;
     for (const t of study) if (log[t.id]) { points += t.points; done++; }
-    for (const t of tasks) if (!isStudy(t) && log[t.id]) codeMin += t.minutes;
+    // Hours of security work (and any old side-work blocks), tracked on top of points.
+    for (const t of tasks) if ((t.kind === "sec" || t.kind === "code") && log[t.id]) codeMin += t.minutes;
     const full = study.length > 0 && done === study.length;
     if (full && !hard) points += FULL_DAY_BONUS;
 
@@ -101,7 +102,7 @@ export const RANKS = [
   { min: 9000, jp: "達人", en: "Adept" },
   { min: 14000, jp: "先輩", en: "Senpai" },
   { min: 20000, jp: "名人", en: "Master" },
-  { min: 27000, jp: "合格", en: "N3 Ready" },
+  { min: 27000, jp: "合格", en: "N4 Ready" },
 ];
 
 export function rankOf(points: number) {

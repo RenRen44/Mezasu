@@ -39,7 +39,7 @@ function recurring(b: Block, tpl: string, weekdays: number[], from: Date, until:
     `DTSTART:${ymd(start)}T${h}${m}00`,
     `DTEND:${ymd(start)}T${end}`,
     `RRULE:FREQ=WEEKLY;BYDAY=${weekdays.map((w) => BYDAY[w]).join(",")};UNTIL=${ymd(until)}T235959`,
-    `SUMMARY:${esc(b.kind === "code" ? b.name : `日本語 · ${b.name}`)}`,
+    `SUMMARY:${esc(b.kind === "deep" || b.kind === "anki" || b.kind === "review" || b.kind === "reader" || b.kind === "read" || b.kind === "listen" || b.kind === "output" ? `日本語 · ${b.name}` : b.name)}`,
     `DESCRIPTION:${esc(b.detail)}`,
   ];
   if (alarm) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(b.name)}`, "TRIGGER:PT0S", "END:VALARM");
@@ -81,9 +81,9 @@ export function buildIcs(state: AppState, today: Date): string {
     ev.push(...single("jlpt-register-1", reg, "09:00", "Register for the JLPT today", "July 2027 registration. Check your test centre on jlpt.jp and register this week."));
     ev.push(...single("jlpt-register-2", new Date(2027, 2, 5), "09:00", "Did you register for the JLPT?", "If not, do it today. Deadlines close without warning."));
   }
-  ev.push(...single("jlpt-exam", exam, null, "JLPT N3", "Exam day. You've got this."));
+  ev.push(...single("jlpt-exam", exam, null, "JLPT N4", "Exam day. You've got this."));
 
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mezasu//N3 plan//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Mezasu N3", ...ev, "END:VCALENDAR"]
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mezasu//N4 plan//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Mezasu", ...ev, "END:VCALENDAR"]
     .map(fold).join("\r\n") + "\r\n";
 }
 
@@ -92,7 +92,7 @@ export function downloadIcs(state: AppState, today: Date) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "mezasu-n3-schedule.ics";
+  a.download = "mezasu-schedule.ics";
   document.body.appendChild(a);
   a.click();
   a.remove();

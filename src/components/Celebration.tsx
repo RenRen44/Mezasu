@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "../lib/store";
 import { LINES, seeded } from "../lib/content";
 import { isoDate } from "../lib/dates";
-import me from "../assets/me.webp";
+import { STICKERS } from "./Sticker";
 
 /** Full-day and finished-book celebration, with falling petals. */
 export function Celebration() {
@@ -34,7 +34,7 @@ export function Celebration() {
         ))}
       </div>
       <div className="card celebrate" role="dialog" aria-modal="true" aria-labelledby="cele-title">
-        <div className="celebrate-art"><img src={me} alt="" /></div>
+        <div className="celebrate-art sticker-art"><img src={STICKERS.love} alt="" /></div>
         <div className="celebrate-body">
           <span className="tag good">+{celebration.bonus} {celebration.kind === "book" ? "book bonus" : "full-day bonus"}</span>
           <h2 id="cele-title">{celebration.title}</h2>
