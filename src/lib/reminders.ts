@@ -58,11 +58,11 @@ export function remindersFor(d: Date, state: AppState): Reminder[] {
   const at = (min: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(min / 60), min % 60);
   for (const t of describeTasks(d, state)) {
     const start = toMinutes(t.time);
-    out.push({ key: `${iso}:${t.id}:start`, at: at(start), title: `${t.name} · now`, body: t.detail, date: iso, taskId: t.id });
+    out.push({ key: `${iso}:${t.id}:${t.time}:start`, at: at(start), title: `${t.name} · now`, body: t.detail, date: iso, taskId: t.id });
     if (isStudy(t)) {
       const pool = LINES[state.tone].overdue;
       const line = fillLine(pool[seeded(iso + t.id) % pool.length], { task: t.name, time: t.time });
-      out.push({ key: `${iso}:${t.id}:late`, at: at(start + t.minutes + 45), title: `${t.name} isn't ticked`, body: line, date: iso, taskId: t.id });
+      out.push({ key: `${iso}:${t.id}:${t.time}-${t.minutes}:late`, at: at(start + t.minutes + 45), title: `${t.name} isn't ticked`, body: line, date: iso, taskId: t.id });
     }
   }
   if (!state.registered && d >= REG_OPEN && d <= addDays(REG_OPEN, 30)) {
@@ -131,7 +131,7 @@ export async function subscribePush(): Promise<string> {
 /** Keeps the next three days of reminders queued in Supabase. Safe to call often. */
 export function usePushQueue(state: AppState, enabled: boolean) {
   const timer = useRef<number>();
-  const sig = JSON.stringify([state.schedules, state.hard, state.ramadan, state.registered, state.tone, state.nowListening, state.lessons]);
+  const sig = JSON.stringify([state.schedules, state.dayEdits, state.hard, state.ramadan, state.registered, state.tone, state.nowListening, state.lessons]);
   useEffect(() => {
     if (!enabled || !supabaseConfigured || !state.reminders) return;
     clearTimeout(timer.current);

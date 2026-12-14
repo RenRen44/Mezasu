@@ -76,3 +76,15 @@ New plan from 10 Dec 2026: N5 redo, N4 by July 2027, security track in the sharp
 ## v4 look
 
 Cream "picnic" theme with your stickers. Stickers live in `src/assets/stickers` (calm, worried, love, study, eat) and are wired up in `src/components/Sticker.tsx`. To swap one, drop in a transparent PNG/WebP with the same name and update the import if the extension differs.
+
+## Adjusting a single day
+
+Plans slip. On **Today**, above the timeline:
+
+- **Running late? +15m / +30m / +1h** moves every block you haven't ticked and that hasn't finished yet later, for today only.
+- **Adjust today** (or yesterday) opens an editor for just that day: move, resize, rename or retype blocks, skip one (it shows under "Skipped today" so you can put it back), or add one. Ticked blocks are locked.
+- **Back to plan** throws away that day's changes.
+
+The weekly schedule (Settings → Edit schedule) never changes from here. Day edits live in `dayEdits` in the backup. A hard day still wins over an edit; switch hard mode off and the edit comes back.
+
+Points stay honest: points come from a block's type, so moving and resizing changes nothing. A day can never count for more than its plan, and the +25 full-day bonus needs the plan's full worth of work, so skipping a block costs that block's points and the bonus. Reminders (in-app and push) follow the new times.

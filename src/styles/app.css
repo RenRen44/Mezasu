@@ -958,3 +958,18 @@ h1, h2, h3, .jp { font-weight: 400; }
 .weight-chart circle { fill: var(--surface); stroke: var(--sage); stroke-width: 2; }
 .body-note { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
 .goal-edit .field { width: 72px; min-height: 32px; padding: 4px 8px; }
+
+/* ── one-day adjustments ─────────────────────────── */
+.day-tools { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin: calc(var(--s2) * -1) 0 var(--s3); }
+.day-tools .spacer { flex: 1 1 auto; }
+.day-shift { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.day-shift > span { display: inline-flex; align-items: center; gap: 6px; margin-right: 2px; }
+.day-shift svg, .day-tools .btn svg { width: 15px; height: 15px; }
+.editor-row.day-done { grid-template-columns: minmax(0, 1fr) auto; align-items: center; opacity: 0.7; }
+.day-done-line { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
+.day-done-line svg { width: 16px; height: 16px; color: var(--sage); }
+.day-skipped { display: flex; flex-direction: column; gap: 8px; }
+.day-skipped-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.day-skipped-list .tag { cursor: pointer; text-decoration: line-through; text-decoration-color: var(--ink-3); }
+.day-skipped-list .tag:hover { text-decoration: none; }
+@media (max-width: 700px) { .day-tools .spacer { display: none; } }

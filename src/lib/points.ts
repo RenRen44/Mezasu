@@ -1,5 +1,5 @@
 import { addDays, isoDate, parseIso } from "./dates";
-import { isStudy, START, tasksFor, weekIndex } from "./plan";
+import { dayBudget, isStudy, START, tasksFor, weekIndex } from "./plan";
 import { BOOK_POINTS, bookStats, LESSON_POINTS, lessonNumbers, masteredOn } from "./books";
 import type { AppState } from "./types";
 
@@ -50,10 +50,13 @@ export function buildLedger(state: AppState, today: Date): Ledger {
     const hard = !!state.hard[iso];
     let points = 0, done = 0, codeMin = 0;
     for (const t of study) if (log[t.id]) { points += t.points; done++; }
+    // A rearranged day can't earn more than its plan, and only earns the bonus if it kept the plan's worth.
+    const budget = dayBudget(d, state);
+    points = Math.min(points, budget.planned);
     // Hours of security work (and any old side-work blocks), tracked on top of points.
     for (const t of tasks) if ((t.kind === "sec" || t.kind === "code") && log[t.id]) codeMin += t.minutes;
     const full = study.length > 0 && done === study.length;
-    if (full && !hard) points += FULL_DAY_BONUS;
+    if (full && !hard && budget.keepsPlan) points += FULL_DAY_BONUS;
 
     const ankiId = study.find((t) => t.kind === "anki")?.id ?? "anki";
     let isMissed = false;

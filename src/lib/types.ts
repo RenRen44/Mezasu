@@ -78,6 +78,8 @@ export interface AppState {
   mistakes: Mistake[];
   timer: TimerState | null;
   schedules: ScheduleVersion[];
+  /** One-off changes to a single day: ISO date -> that day's blocks. The weekly schedule is untouched. */
+  dayEdits: Record<string, Block[]>;
   ramadan: { on: boolean; from: string; to: string };
   books: Book[];
   /** bookId -> lesson number -> step -> ISO date it was ticked */
@@ -125,6 +127,7 @@ export function defaultState(): AppState {
     mistakes: [],
     timer: null,
     schedules: [],
+    dayEdits: {},
     ramadan: { on: true, from: "2027-02-08", to: "2027-03-09" },
     books: DEFAULT_BOOKS.map((b) => ({ ...b })),
     lessons: {},
@@ -164,6 +167,10 @@ export function normalize(raw: unknown): AppState {
     s.schedules = r.schedules.filter((v): v is ScheduleVersion =>
       obj(v) && typeof v.from === "string" && ISO.test(v.from) && obj(v.templates)
       && (["full", "friday", "sunday", "ramadan"] as const).every((k) => Array.isArray((v.templates as Record<string, unknown>)[k]) && ((v.templates as Record<string, unknown[]>)[k]).every(validBlock)));
+  }
+  if (obj(r.dayEdits)) {
+    s.dayEdits = Object.fromEntries(Object.entries(r.dayEdits).filter(([k, v]) =>
+      ISO.test(k) && Array.isArray(v) && v.length > 0 && v.every(validBlock))) as Record<string, Block[]>;
   }
   if (obj(r.ramadan) && typeof r.ramadan.from === "string" && ISO.test(r.ramadan.from) && typeof r.ramadan.to === "string" && ISO.test(r.ramadan.to)) {
     s.ramadan = { on: r.ramadan.on !== false, from: r.ramadan.from, to: r.ramadan.to };

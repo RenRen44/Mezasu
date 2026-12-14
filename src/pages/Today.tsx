@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarCheck, ExternalLink, Flame, Play, RefreshCw, Shield, Timer, Trophy } from "lucide-react";
+import { ArrowRight, CalendarCheck, Clock, ExternalLink, Flame, PencilLine, Play, RefreshCw, RotateCcw, Shield, Timer, Trophy } from "lucide-react";
 import { useStore } from "../lib/store";
 import { addDays, clock, diffDays, isoDate, longDate, nowMinutes, parseIso, toMinutes } from "../lib/dates";
-import { isStudy, MODE_LABEL, modeFor, REG_OPEN, START, TRACK, WEEKS, weekIndex, type Task } from "../lib/plan";
+import { dayBudget, isAdjusted, isStudy, MODE_LABEL, modeFor, REG_OPEN, START, TRACK, WEEKS, weekIndex, type Task } from "../lib/plan";
+import { DayEditor } from "../components/DayEditor";
 import { FULL_DAY_BONUS, rankOf } from "../lib/points";
 import { currentLesson, stepHint, stepLabel, type Current } from "../lib/books";
 import { describeTasks, isLate, kanjiOfDay, pace, senseiLine } from "../lib/describe";
@@ -22,7 +23,8 @@ function greeting(h: number) {
 
 export default function Today({ go }: { go: (r: Route) => void }) {
   const store = useStore();
-  const { state, now, today, ledger, backend, toggleTask, toggleStep, startTimer, setFocusOpen, setHard, update, toast } = store;
+  const { state, now, today, ledger, backend, toggleTask, toggleStep, startTimer, setFocusOpen, setHard, update, toast, shiftRest, resetDay } = store;
+  const [editing, setEditing] = useState(false);
   const [day, setDay] = useState<"today" | "yesterday">("today");
   const [shuffle, setShuffle] = useState(0);
   const [reveal, setReveal] = useState(false);
@@ -36,15 +38,18 @@ export default function Today({ go }: { go: (r: Route) => void }) {
   const log = state.days[logIso] ?? {};
   const study = tasks.filter(isStudy);
   const doneCount = study.filter((t) => log[t.id]).length;
-  const earned = study.reduce((n, t) => n + (log[t.id] ? t.points : 0), 0);
-  const possible = study.reduce((n, t) => n + t.points, 0);
+  const budget = dayBudget(logDate, state);
+  const earned = Math.min(budget.planned, study.reduce((n, t) => n + (log[t.id] ? t.points : 0), 0));
+  const possible = budget.cap;
   const mode = modeFor(state, logDate);
   const hard = mode === "hard";
+  const adjusted = isAdjusted(logDate, state);
+  const anyLeft = day === "today" && tasks.some((t) => !log[t.id] && toMinutes(t.time) + t.minutes > nowMinutes());
 
   // Today's numbers for the banner (always today, not the day being logged)
-  const todayStudy = describeTasks(today, state).filter(isStudy);
   const todayRow = ledger.days[ledger.days.length - 1];
-  const todayPossible = todayStudy.reduce((n, t) => n + t.points, 0) + (state.hard[isoDate(today)] ? 0 : FULL_DAY_BONUS);
+  const todayBudget = dayBudget(today, state);
+  const todayPossible = todayBudget.cap + (state.hard[isoDate(today)] || !todayBudget.keepsPlan ? 0 : FULL_DAY_BONUS);
   const todayPts = Math.max(0, todayRow?.points ?? 0);
   const rank = rankOf(ledger.total);
 
@@ -147,11 +152,28 @@ export default function Today({ go }: { go: (r: Route) => void }) {
           <div className="card-head">
             <div className="head-stack">
               <h2 id="set-title">{day === "today" ? "Today" : "Yesterday"}</h2>
-              <span className={`mode-chip mode-${mode}`}>{MODE_LABEL[mode]}</span>
+              <span className={`mode-chip mode-${mode}`}>{MODE_LABEL[mode]}{adjusted && " · adjusted"}</span>
             </div>
             <Seg label="Day to log" value={day} onChange={setDay}
               options={[{ id: "today", label: "Today" }, { id: "yesterday", label: "Yesterday", disabled: addDays(today, -1) < START }]} />
           </div>
+          {!hard && (
+            <div className="day-tools">
+              {anyLeft && (
+                <div className="day-shift" role="group" aria-label="Running late? Move the rest of today later">
+                  <span><Clock aria-hidden="true" /> Running late?</span>
+                  {[15, 30, 60].map((m) => (
+                    <button key={m} className="btn quiet sm" type="button" onClick={() => shiftRest(logDate, m)}>+{m < 60 ? `${m}m` : "1h"}</button>
+                  ))}
+                </div>
+              )}
+              <span className="spacer" />
+              {adjusted && (
+                <button className="btn quiet sm" type="button" onClick={() => resetDay(logDate)}><RotateCcw aria-hidden="true" /> Back to plan</button>
+              )}
+              <button className="btn secondary sm" type="button" onClick={() => setEditing(true)}><PencilLine aria-hidden="true" /> Adjust {day === "today" ? "today" : "yesterday"}</button>
+            </div>
+          )}
           <ol className="timeline">
             {tasks.map((t, i) => (
               <FragmentWithNow key={t.id} show={i === nowIndex} label={clock(`${String(Math.floor(nowMin / 60)).padStart(2, "0")}:${String(nowMin % 60).padStart(2, "0")}`)}>
@@ -255,6 +277,7 @@ export default function Today({ go }: { go: (r: Route) => void }) {
           </section>
         </div>
       </div>
+      {editing && <DayEditor key={logIso} date={logDate} onClose={() => setEditing(false)} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { isoDate, mondayOf, addDays, parseIso, startOfDay } from "./dates";
-import { DEFAULT_TEMPLATES, HARD_PER_WEEK, isStudy, tasksFor, type Task } from "./plan";
+import { isoDate, mondayOf, addDays, parseIso, startOfDay, toMinutes, nowMinutes } from "./dates";
+import { dayBudget, DEFAULT_TEMPLATES, HARD_PER_WEEK, isStudy, tasksFor, type Task } from "./plan";
 import { buildLedger, FULL_DAY_BONUS, MISTAKE_POINTS, WEEK_GOAL_POINTS, type Ledger } from "./points";
 import { BOOK_POINTS, bookStats, LESSON_POINTS, masteredOn } from "./books";
 import { fillLine, LESSON_PRAISE, PRAISE, seeded, UNDO_LINES } from "./content";
@@ -36,6 +36,10 @@ interface Store {
   setNowListening(id: string | null): void;
   saveSchedule(templates: Record<TemplateId, Block[]>): void;
   resetSchedule(): void;
+  saveDay(date: Date, blocks: Block[]): void;
+  resetDay(date: Date): void;
+  /** Moves every unticked block that hasn't finished yet later by `minutes`, for that day only. */
+  shiftRest(date: Date, minutes: number): void;
   startTimer(task: Task): void;
   pauseTimer(): void;
   resumeTimer(): void;
@@ -167,7 +171,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     update((st) => ({ ...st, days: { ...st.days, [key]: log } }));
     if (!log[task.id]) { toast(UNDO_LINES[seeded(key) % UNDO_LINES.length]); return; }
     if (!isStudy(task)) { toast(`${task.minutes} minutes logged. Side work earns no points.`, "good"); return; }
-    if (nowFull && !wasFull && !s.hard[key]) {
+    if (nowFull && !wasFull && !s.hard[key] && dayBudget(date, s).keepsPlan) {
       chime();
       setCelebration({ kind: "day", title: "おつかれさま", bonus: FULL_DAY_BONUS });
     } else {
@@ -296,6 +300,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toast("Schedule reset to the default plan.");
   }, [update, toast]);
 
+  const saveDay = useCallback((date: Date, blocks: Block[]) => {
+    const iso = isoDate(date);
+    update((s) => ({ ...s, dayEdits: { ...s.dayEdits, [iso]: blocks.map(({ points: _p, ...b }: Block & { points?: number }) => b) } }));
+    toast("Saved for this day only. Your weekly schedule is unchanged.", "good");
+  }, [update, toast]);
+
+  const resetDay = useCallback((date: Date) => {
+    const iso = isoDate(date);
+    update((s) => {
+      const dayEdits = { ...s.dayEdits };
+      delete dayEdits[iso];
+      return { ...s, dayEdits };
+    });
+    toast("Back to the plan for this day.");
+  }, [update, toast]);
+
+  const shiftRest = useCallback((date: Date, minutes: number) => {
+    const s = stateRef.current;
+    const iso = isoDate(date);
+    const log = s.days[iso] ?? {};
+    const isToday = iso === isoDate(new Date());
+    const nowMin = isToday ? nowMinutes() : 0;
+    const LAST = 23 * 60 + 55;
+    let moved = 0, squeezed = 0;
+    const blocks: Block[] = tasksFor(date, s).map(({ points: _p, ...b }) => {
+      const start = toMinutes(b.time);
+      if (log[b.id] || start + b.minutes <= nowMin) return b; // done, or already over
+      moved++;
+      let next = start + minutes;
+      if (next > LAST) { next = LAST; squeezed++; }
+      const hh = String(Math.floor(next / 60)).padStart(2, "0"), mm = String(next % 60).padStart(2, "0");
+      return { ...b, time: `${hh}:${mm}` };
+    });
+    if (!moved) { toast("Nothing left to move today."); return; }
+    update((st) => ({ ...st, dayEdits: { ...st.dayEdits, [iso]: blocks } }));
+    toast(squeezed
+      ? `Moved ${moved} blocks ${minutes} min later. ${squeezed} now run into midnight, so consider skipping one.`
+      : `Moved ${moved} blocks ${minutes} min later. Just today.`, squeezed ? "bad" : "good");
+  }, [update, toast]);
+
   const startTimer = useCallback((task: Task) => {
     try { audioCtx ??= new AudioContext(); } catch { /* optional */ }
     const totalMs = task.minutes * 60_000;
@@ -348,7 +392,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     state, backend, now, today, ledger, toasts, celebration, focusOpen,
     update, toggleTask, setHard, toggleWeek, addMistake, toggleMistake, deleteMistake,
     toggleStep, saveBook, deleteBook, saveListen, deleteListen, moveListen, setNowListening,
-    saveSchedule, resetSchedule,
+    saveSchedule, resetSchedule, saveDay, resetDay, shiftRest,
     startTimer, pauseTimer, resumeTimer, cancelTimer, completeTimer,
     setFocusOpen, closeCelebration: () => setCelebration(null), toast,
   };

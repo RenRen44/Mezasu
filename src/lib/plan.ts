@@ -228,8 +228,8 @@ export const MODE_LABEL: Record<DayMode, string> = {
 
 const sortByTime = (a: Block, b: Block) => toMinutes(a.time) - toMinutes(b.time);
 
-/** The tasks for a date. Pure: depends only on the date and saved settings, so points are always reproducible. */
-export function tasksFor(d: Date, state: AppState): Task[] {
+/** The tasks the weekly schedule sets for a date, ignoring one-off day edits. */
+export function plannedTasks(d: Date, state: AppState): Task[] {
   const iso = isoDate(d);
   const templates = versionFor(state, iso);
   const mode = modeFor(state, d);
@@ -246,6 +246,26 @@ export function tasksFor(d: Date, state: AppState): Task[] {
     if (mode === "full" && diffDays(d, WEEK0) < 14) blocks = blocks.filter((b) => !b.rampUp);
   }
   return [...blocks].sort(sortByTime).map((b) => ({ ...b, points: pointsFor(b) }));
+}
+
+/** True when this day has its own one-off blocks (and isn't a hard day, which always wins). */
+export const isAdjusted = (d: Date, state: AppState) => !state.hard[isoDate(d)] && !!state.dayEdits[isoDate(d)]?.length;
+
+/** The tasks for a date. Pure: depends only on the date and saved settings, so points are always reproducible. */
+export function tasksFor(d: Date, state: AppState): Task[] {
+  if (!isAdjusted(d, state)) return plannedTasks(d, state);
+  return [...state.dayEdits[isoDate(d)]].sort(sortByTime).map((b) => ({ ...b, points: pointsFor(b) }));
+}
+
+/**
+ * Points rules for an adjusted day. Moving, resizing and swapping blocks is free, but a day can
+ * never be worth more than its plan, and the full-day bonus needs the plan's full worth of work.
+ */
+export function dayBudget(d: Date, state: AppState) {
+  const sum = (ts: Task[]) => ts.filter(isStudy).reduce((n, t) => n + t.points, 0);
+  const planned = sum(plannedTasks(d, state));
+  const current = sum(tasksFor(d, state));
+  return { planned, current, cap: Math.min(planned, current), keepsPlan: current >= planned };
 }
 
 /** Everything except side work counts towards the day. */
